@@ -1,26 +1,176 @@
+
 @import "tailwindcss";
 
 :root {
-  --background: #ffffff;
-  --foreground: #171717;
+  --background: #f1f5f9;
+  --foreground: #172033;
+  --primary: #0f766e;
+  --primary-hover: #115e59;
+  --border: #e2e8f0;
+  --muted: #64748b;
 }
 
-@theme inline {
-  --color-background: var(--background);
-  --color-foreground: var(--foreground);
-  --font-sans: var(--font-geist-sans);
-  --font-mono: var(--font-geist-mono);
+* {
+  box-sizing: border-box;
 }
 
-@media (prefers-color-scheme: dark) {
-  :root {
-    --background: #0a0a0a;
-    --foreground: #ededed;
-  }
+html,
+body {
+  min-height: 100%;
 }
 
 body {
+  margin: 0;
   background: var(--background);
   color: var(--foreground);
   font-family: Arial, Helvetica, sans-serif;
+}
+
+input,
+select,
+textarea {
+  background-color: #ffffff;
+  color: #172033;
+  border-color: var(--border);
+}
+
+input::placeholder,
+textarea::placeholder {
+  color: #94a3b8;
+}
+
+input:focus,
+select:focus,
+textarea:focus {
+  outline: 2px solid #0d9488;
+  outline-offset: 1px;
+  border-color: #0d9488;
+}
+
+button {
+  cursor: pointer;
+}
+
+button:disabled {
+  cursor: not-allowed;
+  opacity: 0.5;
+}
+
+@media print {
+  @page {
+    size: A4 landscape;
+    margin: 12mm;
+  }
+
+  html,
+  body {
+    background: white !important;
+    color: black !important;
+    width: 100% !important;
+    height: auto !important;
+  }
+
+  /* Hide dashboard navigation and controls */
+  aside,
+  header,
+  nav,
+  button,
+  .print\:hidden {
+    display: none !important;
+  }
+
+  /* Remove dashboard spacing */
+  main {
+    width: 100% !important;
+    min-width: 0 !important;
+    overflow: visible !important;
+  }
+
+  main > div {
+    padding: 0 !important;
+    background: white !important;
+  }
+
+  /* Show the report heading */
+  .hidden.print\:block {
+    display: block !important;
+  }
+
+  /* Prevent tables from being clipped */
+  .overflow-hidden,
+  .overflow-x-auto {
+    overflow: visible !important;
+  }
+
+  /* Table formatting */
+  table {
+    width: 100% !important;
+    border-collapse: collapse !important;
+    font-size: 10px !important;
+  }
+
+  thead {
+    display: table-header-group;
+  }
+
+  tr {
+    break-inside: avoid;
+  }
+
+  th,
+  td {
+    border: 1px solid #999 !important;
+    padding: 8px !important;
+    color: black !important;
+    background: white !important;
+  }
+
+  section {
+    box-shadow: none !important;
+    break-inside: auto;
+    margin-bottom: 16px !important;
+  }
+}
+
+/* Customer receipt printing */
+@media print {
+  body:has(.receipt-print) {
+    background: white !important;
+  }
+
+  body:has(.receipt-print) .dashboard-sidebar,
+  body:has(.receipt-print) .dashboard-header,
+  body:has(.receipt-print) .receipt-no-print {
+    display: none !important;
+  }
+
+  body:has(.receipt-print) .dashboard-shell,
+  body:has(.receipt-print) .dashboard-main,
+  body:has(.receipt-print) .dashboard-content {
+    display: block !important;
+    width: 100% !important;
+    min-height: 0 !important;
+    margin: 0 !important;
+    padding: 0 !important;
+    background: white !important;
+  }
+
+  body:has(.receipt-print) .receipt-print {
+    width: 80mm !important;
+    max-width: 80mm !important;
+    margin: 0 auto !important;
+    padding: 5mm !important;
+    color: black !important;
+    background: white !important;
+    box-shadow: none !important;
+  }
+
+  body:has(.receipt-print) .receipt-print * {
+    color: black !important;
+  }
+
+  @page {
+    size: 80mm auto;
+    margin: 3mm;
+  }
 }
