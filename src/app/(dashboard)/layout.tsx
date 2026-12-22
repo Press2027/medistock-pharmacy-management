@@ -1,8 +1,11 @@
 
 import Sidebar from "@/components/sidebar";
 import { requireSession } from "@/lib/auth";
+import { prisma } from "@/lib/prisma";
 import { logoutAction } from "./actions";
-import { LogOut, UserCircle } from "lucide-react";
+import { UserCircle } from "lucide-react";
+import LogoutForm from "@/components/logout-form";
+import OfflineStatus from "@/components/offline-status";
 export const instant = false;
 export default async function DashboardLayout({
   children,
@@ -10,9 +13,13 @@ export default async function DashboardLayout({
   children: React.ReactNode;
 }>) {
   const user = await requireSession();
+  const settings = await prisma.pharmacySettings.findUnique({
+    where: { id: "default" },
+    select: { theme: true },
+  });
 
   return (
-    <div className="dashboard-shell flex min-h-screen bg-slate-100">
+    <div className="dashboard-shell flex min-h-screen bg-slate-100" data-theme={settings?.theme ?? "SLATE"}>
       <div className="dashboard-sidebar">
         <Sidebar role={user.role} />
       </div>
@@ -24,6 +31,7 @@ export default async function DashboardLayout({
           </h2>
 
           <div className="flex items-center gap-4">
+            <OfflineStatus userId={user.userId} name={user.name} role={user.role} />
             <div className="flex items-center gap-2">
               <UserCircle size={22} className="text-teal-600" />
 
@@ -37,15 +45,7 @@ export default async function DashboardLayout({
               </div>
             </div>
 
-            <form action={logoutAction}>
-              <button
-                type="submit"
-                className="inline-flex items-center gap-2 rounded-lg border border-slate-200 px-3 py-2 text-sm font-medium text-slate-600 transition hover:bg-red-50 hover:text-red-600"
-              >
-                <LogOut size={16} />
-                Logout
-              </button>
-            </form>
+            <LogoutForm action={logoutAction} />
           </div>
         </header>
 

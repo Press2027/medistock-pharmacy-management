@@ -17,11 +17,11 @@ import { prisma } from "@/lib/prisma";
 
 export const instant = false;
 
-const money = (value: number) =>
-  value.toLocaleString("en-US", {
+const money = (value: number, currency: string) =>
+  `${currency} ${value.toLocaleString("en-US", {
     minimumFractionDigits: 2,
     maximumFractionDigits: 2,
-  });
+  })}`;
 
 const dateLabel = (date: Date) =>
   date.toLocaleDateString("en-US", {
@@ -88,6 +88,7 @@ export default async function DashboardPage() {
     recentSales,
     expiringBatches,
     monthExpenses,
+    settings,
   ] = await Promise.all([
     prisma.medicine.count({
       where: { isActive: true },
@@ -249,7 +250,14 @@ export default async function DashboardPage() {
       },
       select: { amount: true },
     }),
+
+    prisma.pharmacySettings.findUnique({
+      where: { id: "default" },
+      select: { currency: true },
+    }),
   ]);
+
+  const currency = settings?.currency ?? "SSP";
 
   const todayRevenue = todaySales.reduce(
     (sum, sale) => sum + Number(sale.total),
@@ -390,35 +398,35 @@ export default async function DashboardPage() {
   const stats = [
     {
       title: "Today's Revenue",
-      value: money(todayRevenue),
+      value: money(todayRevenue, currency),
       description: `${todaySales.length} completed transactions`,
       icon: Wallet,
       color: "bg-blue-50 text-blue-700",
     },
     {
       title: "Monthly Revenue",
-      value: money(monthRevenue),
+      value: money(monthRevenue, currency),
       description: "Current month sales",
       icon: TrendingUp,
       color: "bg-teal-50 text-teal-700",
     },
     {
       title: "Gross Profit",
-      value: money(grossProfit),
+      value: money(grossProfit, currency),
       description: "Current month before expenses",
       icon: BarChart3,
       color: "bg-green-50 text-green-700",
     },
     {
       title: "Operating Expenses",
-      value: money(totalMonthExpenses),
+      value: money(totalMonthExpenses, currency),
       description: "Current month expenses",
       icon: Wallet,
       color: "bg-orange-50 text-orange-700",
     },
     {
       title: "Net Profit",
-      value: money(netProfit),
+      value: money(netProfit, currency),
       description: "Gross profit after expenses",
       icon: TrendingUp,
       color: "bg-emerald-50 text-emerald-700",
@@ -522,7 +530,7 @@ export default async function DashboardPage() {
                 >
                   <span className="max-w-full truncate text-[10px] text-slate-500">
                     {day.revenue > 0
-                      ? money(day.revenue)
+                      ? money(day.revenue, currency)
                       : ""}
                   </span>
 
@@ -530,7 +538,7 @@ export default async function DashboardPage() {
                     <div
                       className="w-full rounded-t-md bg-teal-500 transition-all"
                       style={{ height: `${height}%` }}
-                      title={`${day.date}: ${money(day.revenue)}`}
+                      title={`${day.date}: ${money(day.revenue, currency)}`}
                     />
                   </div>
 
@@ -557,7 +565,7 @@ export default async function DashboardPage() {
           </div>
 
           <p className="mt-7 text-2xl font-bold text-slate-900">
-            {money(monthRevenue)}
+            {money(monthRevenue, currency)}
           </p>
 
           <div className="mt-3 flex items-center gap-2">
@@ -587,7 +595,7 @@ export default async function DashboardPage() {
               Previous month revenue
             </p>
             <p className="mt-1 text-lg font-semibold text-slate-700">
-              {money(previousMonthRevenue)}
+              {money(previousMonthRevenue, currency)}
             </p>
           </div>
 
@@ -596,7 +604,7 @@ export default async function DashboardPage() {
               Monthly inventory value
             </p>
             <p className="mt-1 text-lg font-semibold text-slate-700">
-              {money(inventoryValue)}
+              {money(inventoryValue, currency)}
             </p>
             <p className="mt-1 text-xs text-slate-400">
               Based on available, unexpired stock at purchase cost.
@@ -698,7 +706,7 @@ export default async function DashboardPage() {
                         {dateTimeLabel(sale.createdAt)}
                       </td>
                       <td className="whitespace-nowrap px-5 py-3 text-right font-semibold text-slate-800">
-                        {money(Number(sale.total))}
+                        {money(Number(sale.total), currency)}
                       </td>
                     </tr>
                   ))}
@@ -747,7 +755,7 @@ export default async function DashboardPage() {
                   </div>
 
                   <p className="shrink-0 text-sm font-semibold text-slate-800">
-                    {money(medicine.revenue)}
+                    {money(medicine.revenue, currency)}
                   </p>
                 </div>
               ))}

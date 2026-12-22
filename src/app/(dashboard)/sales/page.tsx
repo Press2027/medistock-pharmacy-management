@@ -4,11 +4,15 @@ import { requireSession } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
 import SalesCart from "./sales-cart";
 import SalesActions from "./sales-actions";
+import OfflineSalesCache from "@/components/offline-sales-cache";
 export const instant = false;
 
 
-function amount(value: number) {
-  return value.toFixed(2);
+function amount(value: number, currency: string) {
+  return `${currency} ${value.toLocaleString("en-US", {
+    minimumFractionDigits: 2,
+    maximumFractionDigits: 2,
+  })}`;
 }
 
 function statusStyle(status: string) {
@@ -41,7 +45,7 @@ export default async function SalesPage() {
   const today = new Date();
   today.setUTCHours(0, 0, 0, 0);
 
-  const [medicines, customers, sales] = await Promise.all([
+  const [medicines, customers, sales, settings] = await Promise.all([
     prisma.medicine.findMany({
       where: {
         isActive: true,
@@ -97,7 +101,13 @@ prisma.sale.findMany({
         },
       },
     }),
+    prisma.pharmacySettings.findUnique({
+      where: { id: "default" },
+      select: { currency: true },
+    }),
   ]);
+
+  const currency = settings?.currency ?? "SSP";
 
   const medicineOptions = medicines.map((medicine) => {
     const batches = medicine.batches.map((batch) => ({
@@ -146,6 +156,15 @@ prisma.sale.findMany({
     };
   });
 
+  const offlineSales = saleRows.map(({ sale, total, paid, balance }) => ({
+    id: sale.id,
+    receiptNumber: sale.receiptNumber,
+    total,
+    paid,
+    balance,
+    paymentStatus: sale.paymentStatus,
+    status: sale.status,
+  }));
   const totalOutstanding = saleRows
     .filter(({ sale }) => sale.status === "COMPLETED")
     .reduce((sum, row) => sum + row.balance, 0);
@@ -166,6 +185,7 @@ prisma.sale.findMany({
 
   return (
     <div className="space-y-8">
+      {canCreate && <OfflineSalesCache sales={offlineSales} />}
       {/* Page heading */}
       <div className="flex flex-col justify-between gap-3 sm:flex-row sm:items-center">
         <div>
@@ -198,7 +218,7 @@ prisma.sale.findMany({
             Sales Value
           </p>
           <p className="mt-2 text-2xl font-bold text-slate-800">
-            {amount(totalRevenue)}
+            {amount(totalRevenue, currency)}
           </p>
         </div>
 
@@ -207,7 +227,7 @@ prisma.sale.findMany({
             Payments Collected
           </p>
           <p className="mt-2 text-2xl font-bold text-emerald-700">
-            {amount(totalCollected)}
+            {amount(totalCollected, currency)}
           </p>
         </div>
 
@@ -216,7 +236,7 @@ prisma.sale.findMany({
             Outstanding Balance
           </p>
           <p className="mt-2 text-2xl font-bold text-amber-700">
-            {amount(totalOutstanding)}
+            {amount(totalOutstanding, currency)}
           </p>
         </div>
       </div>
@@ -235,7 +255,7 @@ prisma.sale.findMany({
 
           {medicineOptions.length > 0 ? (
             <div className="rounded-xl border border-slate-200 bg-white p-5 sm:p-6">
-              <SalesCart medicines={medicineOptions} customers={customerOptions} />
+              <SalesCart medicines={medicineOptions} customers={customerOptions} currency={currency} />
             </div>
           ) : (
             <div className="rounded-xl border border-amber-200 bg-amber-50 p-5">
@@ -359,15 +379,15 @@ prisma.sale.findMany({
                           </td>
 
                           <td className="whitespace-nowrap px-4 py-4 text-right font-medium text-slate-800">
-                            {amount(total)}
+                            {amount(total, currency)}
                           </td>
 
                           <td className="whitespace-nowrap px-4 py-4 text-right text-emerald-700">
-                            {amount(paid)}
+                            {amount(paid, currency)}
                           </td>
 
                           <td className="whitespace-nowrap px-4 py-4 text-right font-semibold text-amber-700">
-                            {amount(balance)}
+                            {amount(balance, currency)}
                           </td>
 
                           <td className="px-4 py-4">
@@ -394,6 +414,7 @@ prisma.sale.findMany({
                               hasPayments={hasPayments}
                               canCollectPayment={canCollectPayment}
                               balance={balance}
+                              currency={currency}
                             />
                           </td>
                         </tr>

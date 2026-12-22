@@ -1,5 +1,5 @@
-
 "use server";
+
 import { requireRole } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
 import { revalidatePath } from "next/cache";
@@ -11,15 +11,20 @@ const settingsSchema = z.object({
   phone: z.string().trim().max(30).optional(),
   email: z.union([z.string().trim().email(), z.literal("")]),
   address: z.string().trim().max(300).optional(),
+  currency: z.enum(["SSP", "USD", "KES", "UGX", "EUR", "GBP"]),
+  theme: z.enum(["SLATE", "BLUE", "TEAL", "WARM"]),
 });
 
 export async function savePharmacySettings(formData: FormData) {
   await requireRole(["ADMIN"]);
+
   const parsed = settingsSchema.safeParse({
     pharmacyName: formData.get("pharmacyName"),
     phone: formData.get("phone"),
     email: formData.get("email"),
     address: formData.get("address"),
+    currency: formData.get("currency"),
+    theme: formData.get("theme"),
   });
 
   if (!parsed.success) {
@@ -37,6 +42,8 @@ export async function savePharmacySettings(formData: FormData) {
       phone: data.phone || null,
       email: data.email || null,
       address: data.address || null,
+      currency: data.currency,
+      theme: data.theme,
     },
     create: {
       id: "default",
@@ -44,11 +51,66 @@ export async function savePharmacySettings(formData: FormData) {
       phone: data.phone || null,
       email: data.email || null,
       address: data.address || null,
+      currency: data.currency,
+      theme: data.theme,
     },
   });
 
+  revalidatePath("/", "layout");
   revalidatePath("/settings");
   revalidatePath("/sales");
 
   redirect("/settings?saved=1");
+}
+
+export async function resetPharmacySettings() {
+  const user = await requireRole(["ADMIN"]);
+
+  await prisma.$transaction(async (tx) => {
+    await tx.pharmacySettings.upsert({
+      where: { id: "default" },
+      update: {
+        pharmacyName: "MediStock Pharmacy",
+        phone: null,
+        email: null,
+        address: null,
+        currency: "SSP",
+        theme: "SLATE",
+      },
+      create: {
+        id: "default",
+        pharmacyName: "MediStock Pharmacy",
+        phone: null,
+        email: null,
+        address: null,
+        currency: "SSP",
+        theme: "SLATE",
+      },
+    });
+
+    await tx.auditLog.create({
+      data: {
+        userId: user.userId,
+        action: "SETTINGS_RESET",
+        entityType: "PHARMACY_SETTINGS",
+        entityId: "default",
+        details: {
+          resetFields: [
+            "pharmacyName",
+            "phone",
+            "email",
+            "address",
+            "currency",
+            "theme",
+          ],
+        },
+      },
+    });
+  });
+
+  revalidatePath("/", "layout");
+  revalidatePath("/settings");
+  revalidatePath("/sales");
+
+  redirect("/settings?reset=1");
 }

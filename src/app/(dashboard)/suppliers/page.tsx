@@ -1,6 +1,7 @@
 import { io } from "next/cache";
 import { prisma } from "@/lib/prisma";
 import { createSupplier } from "./actions";
+import OfflineSuppliersCache from "@/components/offline-suppliers-cache";
 import {
   Truck,
   Plus,
@@ -10,34 +11,42 @@ import {
   Users,
 } from "lucide-react";
 
-const money = (value: number) =>
-  value.toLocaleString("en-US", {
+const money = (value: number, currency: string) =>
+  `${currency} ${value.toLocaleString("en-US", {
     minimumFractionDigits: 2,
     maximumFractionDigits: 2,
-  });
+  })}`;
 
 export const instant = false;
 
 export default async function SuppliersPage() {
   await io();
 
-  const suppliers = await prisma.supplier.findMany({
-    include: {
-      purchases: {
-        where: { status: "RECEIVED" },
-        select: {
-          id: true,
-          referenceNumber: true,
-          totalAmount: true,
-          createdAt: true,
-          supplierPayments: {
-            select: { amount: true },
+  const [suppliers, settings] = await Promise.all([
+    prisma.supplier.findMany({
+      include: {
+        purchases: {
+          where: { status: "RECEIVED" },
+          select: {
+            id: true,
+            referenceNumber: true,
+            totalAmount: true,
+            createdAt: true,
+            supplierPayments: {
+              select: { amount: true },
+            },
           },
         },
       },
-    },
-    orderBy: { createdAt: "desc" },
-  });
+      orderBy: { createdAt: "desc" },
+    }),
+    prisma.pharmacySettings.findUnique({
+      where: { id: "default" },
+      select: { currency: true },
+    }),
+  ]);
+
+  const currency = settings?.currency ?? "SSP";
 
   const activeSuppliers = suppliers.filter(
     (supplier) => supplier.isActive
@@ -82,8 +91,18 @@ export default async function SuppliersPage() {
     0
   );
 
+  const offlineSuppliers = suppliers
+    .filter((supplier) => supplier.isActive)
+    .map((supplier) => ({
+      id: supplier.id,
+      name: supplier.name,
+      contactPerson: supplier.contactPerson,
+      phone: supplier.phone,
+    }));
+
   return (
     <div className="space-y-8">
+      <OfflineSuppliersCache suppliers={offlineSuppliers} />
       <div>
         <h1 className="text-2xl font-bold text-slate-900">
           Supplier Management
@@ -126,21 +145,21 @@ export default async function SuppliersPage() {
         <div className="rounded-xl border border-slate-200 bg-white p-5 shadow-sm">
           <p className="text-sm text-slate-500">Received Purchases</p>
           <h2 className="mt-2 text-2xl font-bold text-slate-900">
-            {money(totalSupplierPurchases)}
+            {money(totalSupplierPurchases, currency)}
           </h2>
         </div>
 
         <div className="rounded-xl border border-slate-200 bg-white p-5 shadow-sm">
           <p className="text-sm text-slate-500">Payments Made</p>
           <h2 className="mt-2 text-2xl font-bold text-teal-700">
-            {money(totalSupplierPayments)}
+            {money(totalSupplierPayments, currency)}
           </h2>
         </div>
 
         <div className="rounded-xl border border-slate-200 bg-white p-5 shadow-sm">
           <p className="text-sm text-slate-500">Outstanding Balance</p>
           <h2 className="mt-2 text-2xl font-bold text-amber-700">
-            {money(totalSupplierBalance)}
+            {money(totalSupplierBalance, currency)}
           </h2>
         </div>
       </div>

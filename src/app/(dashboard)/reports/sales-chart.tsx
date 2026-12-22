@@ -16,9 +16,13 @@ type SalesChartProps = {
     date: string;
     revenue: number;
   }[];
+  currency?: string;
 };
 
-export default function SalesChart({ data }: SalesChartProps) {
+export default function SalesChart({
+  data,
+  currency = "SSP",
+}: SalesChartProps) {
   return (
     <div className="h-80 w-full">
       <ResponsiveContainer width="100%" height="100%">
@@ -44,7 +48,7 @@ export default function SalesChart({ data }: SalesChartProps) {
 
           <Tooltip
             formatter={(value) => [
-              Number(value).toFixed(2),
+              `${currency} ${Number(value).toFixed(2)}`,
               "Revenue",
             ]}
           />

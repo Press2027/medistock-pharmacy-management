@@ -25,11 +25,11 @@ type SearchParams = {
   endDate?: string;
 };
 
-const money = (value: number) =>
-  value.toLocaleString("en-US", {
+const money = (value: number, currency: string) =>
+  `${currency} ${value.toLocaleString("en-US", {
     minimumFractionDigits: 2,
     maximumFractionDigits: 2,
-  });
+  })}`;
 
 const label = (value: string) =>
   value
@@ -117,6 +117,7 @@ export default async function ReportsPage({
     expiringBatches,
     periodSupplierPayments,
     receivedPurchases,
+    settings,
   ] = await Promise.all([
     prisma.sale.findMany({
       where: {
@@ -255,7 +256,13 @@ export default async function ReportsPage({
         },
       },
     }),
+    prisma.pharmacySettings.findUnique({
+      where: { id: "default" },
+      select: { currency: true },
+    }),
   ]);
+
+  const currency = settings?.currency ?? "SSP";
 
   const calculateRevenue = (sales: typeof todaySales) =>
     sales.reduce(
@@ -546,19 +553,19 @@ export default async function ReportsPage({
   const stats = [
     {
       title: "Today's Revenue",
-      value: money(todayRevenue),
+      value: money(todayRevenue, currency),
       icon: Wallet,
       color: "bg-blue-100 text-blue-700",
     },
     {
       title: "Completed Sales Revenue",
-      value: money(periodRevenue),
+      value: money(periodRevenue, currency),
       icon: TrendingUp,
       color: "bg-teal-100 text-teal-700",
     },
     {
       title: "Gross Profit",
-      value: money(grossProfit),
+      value: money(grossProfit, currency),
       icon: BarChart3,
       color: "bg-green-100 text-green-700",
     },
@@ -645,7 +652,7 @@ export default async function ReportsPage({
               ].map(([name, value]) => (
                 <tr key={String(name)}>
                   <td>{name}</td>
-                  <td>{money(Number(value))}</td>
+                  <td>{money(Number(value), currency)}</td>
                 </tr>
               ))}
             </tbody>
@@ -658,7 +665,7 @@ export default async function ReportsPage({
               {expenseBreakdown.map((item) => (
                 <tr key={item.category}>
                   <td>{label(item.category)}</td>
-                  <td>{money(item.amount)}</td>
+                  <td>{money(item.amount, currency)}</td>
                   <td>
                     {totalExpenses > 0
                       ? ((item.amount / totalExpenses) * 100).toFixed(1)
@@ -683,13 +690,11 @@ export default async function ReportsPage({
                   <td>{label(method)}</td>
                   <td>
                     {money(
-                      paymentBreakdown.find((item) => item.method === method)?.amount ?? 0
-                    )}
+                      paymentBreakdown.find((item) => item.method === method)?.amount ?? 0, currency)}
                   </td>
                   <td>
                     {money(
-                      expensePaymentBreakdown.find((item) => item.method === method)?.amount ?? 0
-                    )}
+                      expensePaymentBreakdown.find((item) => item.method === method)?.amount ?? 0, currency)}
                   </td>
                 </tr>
               ))}
@@ -788,7 +793,7 @@ export default async function ReportsPage({
                   </div>
 
                   <p className="mt-4 text-2xl font-bold text-slate-800">
-                    {money(item.value)}
+                    {money(item.value, currency)}
                   </p>
                 </div>
               );
@@ -828,7 +833,7 @@ export default async function ReportsPage({
             <div className="rounded-lg bg-slate-50 p-4">
               <p className="text-sm text-slate-500">Registered customer debt</p>
               <p className="mt-1 text-2xl font-bold text-rose-700">
-                {money(registeredCustomerOutstanding)}
+                {money(registeredCustomerOutstanding, currency)}
               </p>
             </div>
           </div>
@@ -870,7 +875,7 @@ export default async function ReportsPage({
                         {customer.oldestDate.toLocaleDateString("en-GB")}
                       </td>
                       <td className="px-4 py-4 text-right font-semibold text-rose-700 whitespace-nowrap">
-                        {money(customer.balance)}
+                        {money(customer.balance, currency)}
                       </td>
                       <td className="px-4 py-4">
                         <details className="group">
@@ -890,7 +895,7 @@ export default async function ReportsPage({
                                   {sale.receiptNumber}
                                 </Link>
                                 <span className="text-xs font-semibold text-rose-700">
-                                  {money(sale.balance)}
+                                  {money(sale.balance, currency)}
                                 </span>
                               </div>
                             ))}
@@ -917,13 +922,13 @@ export default async function ReportsPage({
             <div className="rounded-lg bg-slate-50 p-4">
               <p className="text-sm text-slate-500">Payments made this period</p>
               <p className="mt-1 text-2xl font-bold text-slate-800">
-                {money(supplierPaymentsMade)}
+                {money(supplierPaymentsMade, currency)}
               </p>
             </div>
             <div className="rounded-lg bg-slate-50 p-4">
               <p className="text-sm text-slate-500">Outstanding supplier balance</p>
               <p className="mt-1 text-2xl font-bold text-amber-700">
-                {money(outstandingSupplierBalance)}
+                {money(outstandingSupplierBalance, currency)}
               </p>
             </div>
             <div className="rounded-lg bg-slate-50 p-4">
@@ -955,7 +960,7 @@ export default async function ReportsPage({
                       {label(item.method)}
                     </span>
                     <span className="font-semibold text-slate-800">
-                      {money(item.amount)}
+                      {money(item.amount, currency)}
                     </span>
                   </div>
                 ))}
@@ -992,7 +997,7 @@ export default async function ReportsPage({
                           {label(item.category)}
                         </span>
                         <span className="font-semibold text-slate-800">
-                          {money(item.amount)}
+                          {money(item.amount, currency)}
                         </span>
                       </div>
                       <div className="h-2 overflow-hidden rounded-full bg-slate-100">
@@ -1038,7 +1043,7 @@ export default async function ReportsPage({
                           {label(item.method)}
                         </span>
                         <span className="font-semibold text-slate-800">
-                          {money(item.amount)}
+                          {money(item.amount, currency)}
                         </span>
                       </div>
                       <div className="h-2 overflow-hidden rounded-full bg-slate-100">
@@ -1076,7 +1081,7 @@ export default async function ReportsPage({
                         {label(item.method)}
                       </span>
                       <span className="font-medium text-slate-800">
-                        {money(item.amount)}
+                        {money(item.amount, currency)}
                       </span>
                     </div>
                   ))}
@@ -1097,7 +1102,7 @@ export default async function ReportsPage({
               </p>
             </div>
 
-            <SalesChart data={chartData} />
+            <SalesChart data={chartData} currency={currency} />
           </section>
 
           <section className="rounded-xl border border-slate-200 bg-white p-5 shadow-sm">
@@ -1166,7 +1171,7 @@ export default async function ReportsPage({
                           {item.quantity}
                         </td>
                         <td className="py-3 text-right">
-                          {money(item.revenue)}
+                          {money(item.revenue, currency)}
                         </td>
                       </tr>
                     ))}

@@ -55,3 +55,12 @@ next-env.d.ts
 /src/generated/prisma
 # Prisma schema backup
 *.backup.prisma
+
+
+# Local project backups and temporary snapshots
+/backups/
+*-backup
+*.before-*
+
+# Local AI tooling state
+/skills-lock.json

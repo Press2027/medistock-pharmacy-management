@@ -13,6 +13,7 @@ type SalesActionsProps = {
   hasPayments: boolean;
   canCollectPayment: boolean;
   balance: number;
+  currency?: string;
 };
 
 export default function SalesActions({
@@ -22,6 +23,7 @@ export default function SalesActions({
   hasPayments,
   canCollectPayment,
   balance,
+  currency = "SSP",
 }: SalesActionsProps) {
   const [showVoidForm, setShowVoidForm] = useState(false);
   const [showPaymentForm, setShowPaymentForm] = useState(false);
@@ -69,7 +71,10 @@ export default function SalesActions({
                   Outstanding balance
                 </p>
                 <p className="text-lg font-bold text-emerald-700">
-                  {balance.toFixed(2)}
+                  {currency} {balance.toLocaleString("en-US", {
+                    minimumFractionDigits: 2,
+                    maximumFractionDigits: 2,
+                  })}
                 </p>
               </div>
 

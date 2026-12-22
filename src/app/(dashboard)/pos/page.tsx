@@ -18,7 +18,7 @@ export default async function POSPage() {
   const today = new Date();
   today.setUTCHours(0, 0, 0, 0);
 
-  const [medicines, customers] = await Promise.all([
+  const [medicines, customers, settings] = await Promise.all([
     prisma.medicine.findMany({
       where: {
         isActive: true,
@@ -56,7 +56,13 @@ export default async function POSPage() {
       },
       orderBy: { name: "asc" },
     }),
+    prisma.pharmacySettings.findUnique({
+      where: { id: "default" },
+      select: { currency: true },
+    }),
   ]);
+
+  const currency = settings?.currency ?? "SSP";
 
   const medicineOptions = medicines.map((medicine) => {
     const batches = medicine.batches.map((batch) => ({
@@ -151,6 +157,7 @@ export default async function POSPage() {
           <SalesCart
             medicines={medicineOptions}
             customers={customerOptions}
+            currency={currency}
           />
         )}
       </section>

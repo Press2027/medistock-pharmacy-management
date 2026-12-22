@@ -78,6 +78,7 @@ model User {
     expenses Expense[]
   stockMovements   StockMovement[]
   auditLogs        AuditLog[]
+  offlineSyncRequests OfflineSyncRequest[]
   receivedPayments Payment[]
   issuedRefunds    Refund[]
   supplierPayments SupplierPayment[]
@@ -288,6 +289,8 @@ model PharmacySettings {
   phone        String?
   email        String?
   address      String?
+  currency     String   @default("SSP")
+  theme        String   @default("SLATE")
   updatedAt    DateTime @updatedAt
 }
 
@@ -341,4 +344,21 @@ model SupplierPayment {
 
   @@index([purchaseId, createdAt])
   @@index([paidById, createdAt])
+}
+
+model OfflineSyncRequest {
+  clientRequestId String   @id
+  userId          String
+  transactionType String
+  payloadHash     String
+  status          String   @default("PROCESSING")
+  result          Json?
+  lastError       String?
+  createdAt       DateTime @default(now())
+  processedAt     DateTime?
+
+  user User @relation(fields: [userId], references: [id])
+
+  @@index([userId, createdAt])
+  @@index([status, createdAt])
 }

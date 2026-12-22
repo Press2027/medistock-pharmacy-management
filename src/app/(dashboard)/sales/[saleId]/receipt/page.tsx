@@ -43,12 +43,13 @@ export default async function ReceiptPage({
 
   const pharmacyName =
     settings?.pharmacyName || "MediStock Pharmacy";
+  const currency = settings?.currency ?? "SSP";
 
   const toCents = (amount: { toString(): string }) =>
     Math.round(Number(amount.toString()) * 100);
 
   const formatMoney = (cents: number) =>
-    (cents / 100).toFixed(2);
+    `${currency} ${(cents / 100).toFixed(2)}`;
 
   const totalCents = toCents(sale.total);
 

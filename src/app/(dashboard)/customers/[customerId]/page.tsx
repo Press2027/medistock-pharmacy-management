@@ -46,7 +46,8 @@ export default async function CustomerProfilePage({
 
   const { customerId } = await params;
 
-  const customer = await prisma.customer.findUnique({
+  const [customer, settings] = await Promise.all([
+    prisma.customer.findUnique({
     where: { id: customerId },
     include: {
       sales: {
@@ -62,7 +63,14 @@ export default async function CustomerProfilePage({
         },
       },
     },
-  });
+    }),
+    prisma.pharmacySettings.findUnique({
+      where: { id: "default" },
+      select: { currency: true },
+    }),
+  ]);
+
+  const currency = settings?.currency ?? "SSP";
 
   if (!customer) {
     notFound();
@@ -120,28 +128,28 @@ export default async function CustomerProfilePage({
     },
     {
       label: "Completed sales",
-      value: formatMoney(completedSalesCents),
+      value: `${currency} ${formatMoney(completedSalesCents)}`,
       icon: Wallet,
       color: "text-indigo-600",
       background: "bg-indigo-50",
     },
     {
       label: "Payments received",
-      value: formatMoney(paymentsReceivedCents),
+      value: `${currency} ${formatMoney(paymentsReceivedCents)}`,
       icon: CreditCard,
       color: "text-green-600",
       background: "bg-green-50",
     },
     {
       label: "Refunds issued",
-      value: formatMoney(refundsIssuedCents),
+      value: `${currency} ${formatMoney(refundsIssuedCents)}`,
       icon: RotateCcw,
       color: "text-purple-600",
       background: "bg-purple-50",
     },
     {
       label: "Outstanding balance",
-      value: formatMoney(outstandingCents),
+      value: `${currency} ${formatMoney(outstandingCents)}`,
       icon: Wallet,
       color: "text-amber-600",
       background: "bg-amber-50",
@@ -318,13 +326,13 @@ export default async function CustomerProfilePage({
                         {sale.cashier.name}
                       </td>
                       <td className="whitespace-nowrap px-5 py-4 font-medium text-slate-800">
-                        {formatMoney(total)}
+                        {currency} {formatMoney(total)}
                       </td>
                       <td className="whitespace-nowrap px-5 py-4 text-green-700">
-                        {formatMoney(paid)}
+                        {currency} {formatMoney(paid)}
                       </td>
                       <td className="whitespace-nowrap px-5 py-4 text-amber-700">
-                        {formatMoney(balance)}
+                        {currency} {formatMoney(balance)}
                       </td>
                       <td className="whitespace-nowrap px-5 py-4">
                         <span
@@ -347,7 +355,7 @@ export default async function CustomerProfilePage({
                         </span>
                         {sale.refund && (
                           <p className="mt-1 text-xs text-purple-600">
-                            Refund: {formatMoney(toCents(sale.refund.amount))}
+                            Refund: {currency} {formatMoney(toCents(sale.refund.amount))}
                           </p>
                         )}
                       </td>

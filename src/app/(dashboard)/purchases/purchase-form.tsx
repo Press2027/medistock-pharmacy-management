@@ -21,10 +21,17 @@ type PurchaseLine = {
 export default function PurchaseForm({
   suppliers,
   medicines,
+  currency = "SSP",
 }: {
   suppliers: { id: string; name: string }[];
   medicines: MedicineOption[];
+  currency?: string;
 }) {
+  const formatCurrency = (amount: number) =>
+    `${currency} ${amount.toLocaleString("en-US", {
+      minimumFractionDigits: 2,
+      maximumFractionDigits: 2,
+    })}`;
   const [items, setItems] = useState<PurchaseLine[]>([
     {
       medicineId: "",
@@ -215,7 +222,7 @@ export default function PurchaseForm({
 
           <p className="mt-3 text-right text-sm font-medium text-slate-600">
             Line total:{" "}
-            {(Number(item.quantity || 0) * Number(item.unitCost || 0)).toFixed(2)}
+            {formatCurrency(Number(item.quantity || 0) * Number(item.unitCost || 0))}
           </p>
         </div>
       ))}
@@ -233,7 +240,7 @@ export default function PurchaseForm({
         <div>
           <p className="text-sm text-slate-500">Purchase Order Total</p>
           <p className="text-2xl font-bold text-slate-800">
-            {total.toFixed(2)}
+            {formatCurrency(total)}
           </p>
         </div>
 

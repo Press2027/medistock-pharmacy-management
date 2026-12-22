@@ -56,6 +56,31 @@ button:disabled {
   opacity: 0.5;
 }
 
+
+/* Dashboard workspace background preferences */
+.dashboard-shell[data-theme="SLATE"],
+.dashboard-shell[data-theme="SLATE"] .dashboard-main,
+.dashboard-shell[data-theme="SLATE"] .dashboard-content {
+  background-color: #e2e8f0;
+}
+
+.dashboard-shell[data-theme="BLUE"],
+.dashboard-shell[data-theme="BLUE"] .dashboard-main,
+.dashboard-shell[data-theme="BLUE"] .dashboard-content {
+  background-color: #dbeafe;
+}
+
+.dashboard-shell[data-theme="TEAL"],
+.dashboard-shell[data-theme="TEAL"] .dashboard-main,
+.dashboard-shell[data-theme="TEAL"] .dashboard-content {
+  background-color: #ccfbf1;
+}
+
+.dashboard-shell[data-theme="WARM"],
+.dashboard-shell[data-theme="WARM"] .dashboard-main,
+.dashboard-shell[data-theme="WARM"] .dashboard-content {
+  background-color: #fef3c7;
+}
 @media print {
   @page {
     size: A4 landscape;
@@ -133,6 +158,8 @@ button:disabled {
 }
 
 /* Customer receipt printing */
+
+
 @media print {
   body:has(.receipt-print) {
     background: white !important;

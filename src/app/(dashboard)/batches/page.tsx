@@ -1,6 +1,9 @@
 import { connection } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { receiveStock } from "./actions";
+import OfflineInventoryCache from "@/components/offline-inventory-cache";
+import OfflineSuppliersCache from "@/components/offline-suppliers-cache";
+import OfflineStockReceiptForm from "@/components/offline-stock-receipt-form";
 import {
   PackagePlus,
   Boxes,
@@ -12,7 +15,7 @@ export const instant = false;
 
 export default async function BatchesPage() {
     await connection();
-  const [medicines, suppliers, batches] = await Promise.all([
+  const [medicines, suppliers, batches, settings] = await Promise.all([
     prisma.medicine.findMany({
       where: { isActive: true },
       orderBy: { name: "asc" },
@@ -28,7 +31,14 @@ export default async function BatchesPage() {
       },
       orderBy: { createdAt: "desc" },
     }),
+    prisma.pharmacySettings.findUnique({
+      where: { id: "default" },
+      select: { currency: true },
+    }),
   ]);
+
+  const currency = settings?.currency ?? "SSP";
+
 
   const totalUnits = batches.reduce(
     (total, batch) => total + batch.quantityAvailable,
@@ -46,8 +56,23 @@ export default async function BatchesPage() {
     return batch.quantityAvailable > 0 && daysLeft >= 0 && daysLeft <= 30;
   }).length;
 
+  const offlineInventoryMedicines = medicines.map((medicine) => ({
+    id: medicine.id,
+    name: medicine.name,
+    sku: medicine.sku,
+  }));
+
+  const offlineSuppliers = suppliers.map((supplier) => ({
+    id: supplier.id,
+    name: supplier.name,
+    contactPerson: null,
+    phone: null,
+  }));
+
   return (
     <div className="space-y-8">
+      <OfflineInventoryCache medicines={offlineInventoryMedicines} />
+      <OfflineSuppliersCache suppliers={offlineSuppliers} />
       <div>
         <h1 className="text-2xl font-bold text-slate-900">
           Batch Management
@@ -105,137 +130,12 @@ export default async function BatchesPage() {
           </h2>
         </div>
 
-        {medicines.length === 0 || suppliers.length === 0 ? (
-          <div className="rounded-lg bg-amber-50 p-4 text-sm text-amber-800">
-            {medicines.length === 0 && (
-              <p>Register at least one active medicine first.</p>
-            )}
-            {suppliers.length === 0 && (
-              <p>Register at least one active supplier first.</p>
-            )}
-          </div>
-        ) : (
-          <form action={receiveStock} className="grid gap-4 sm:grid-cols-2">
-            <div>
-              <label className="mb-1 block text-sm font-medium">
-                Medicine *
-              </label>
-              <select
-                name="medicineId"
-                required
-                className="w-full rounded-lg border p-2.5"
-                defaultValue=""
-              >
-                <option value="" disabled>Select medicine</option>
-                {medicines.map((medicine) => (
-                  <option key={medicine.id} value={medicine.id}>
-                    {medicine.name} ({medicine.sku})
-                  </option>
-                ))}
-              </select>
-            </div>
-
-            <div>
-              <label className="mb-1 block text-sm font-medium">
-                Supplier *
-              </label>
-              <select
-                name="supplierId"
-                required
-                className="w-full rounded-lg border p-2.5"
-                defaultValue=""
-              >
-                <option value="" disabled>Select supplier</option>
-                {suppliers.map((supplier) => (
-                  <option key={supplier.id} value={supplier.id}>
-                    {supplier.name}
-                  </option>
-                ))}
-              </select>
-            </div>
-
-            <div>
-              <label className="mb-1 block text-sm font-medium">
-                Batch Number *
-              </label>
-              <input
-                name="batchNumber"
-                required
-                className="w-full rounded-lg border p-2.5"
-                placeholder="e.g. BATCH-001"
-              />
-            </div>
-
-            <div>
-              <label className="mb-1 block text-sm font-medium">
-                Expiry Date *
-              </label>
-              <input
-                name="expiryDate"
-                type="date"
-                required
-                min={new Date().toISOString().slice(0, 10)}
-                className="w-full rounded-lg border p-2.5"
-              />
-            </div>
-
-            <div>
-              <label className="mb-1 block text-sm font-medium">
-                Quantity Received *
-              </label>
-              <input
-                name="quantityReceived"
-                type="number"
-                min="1"
-                required
-                className="w-full rounded-lg border p-2.5"
-                placeholder="e.g. 500"
-              />
-            </div>
-
-            <div>
-              <label className="mb-1 block text-sm font-medium">
-                Purchase Price per Unit *
-              </label>
-              <input
-                name="purchasePrice"
-                type="number"
-                min="0.01"
-                step="0.01"
-                required
-                className="w-full rounded-lg border p-2.5"
-                placeholder="e.g. 0.50"
-              />
-            </div>
-
-            <div>
-              <label className="mb-1 block text-sm font-medium">
-                Selling Price per Unit *
-              </label>
-              <input
-                name="sellingPrice"
-                type="number"
-                min="0.01"
-                step="0.01"
-                required
-                className="w-full rounded-lg border p-2.5"
-                placeholder="e.g. 0.75"
-              />
-            </div>
-
-            <div className="flex items-end">
-              <button
-                type="submit"
-                className="flex w-full items-center justify-center gap-2 rounded-lg bg-teal-700 px-5 py-3 font-medium text-white transition-colors hover:bg-teal-800"
-              >
-                <PackagePlus size={18} />
-                Receive Stock
-              </button>
-            </div>
-          </form>
-        )}
+        <OfflineStockReceiptForm
+          receiveStock={receiveStock}
+          medicines={offlineInventoryMedicines}
+          suppliers={offlineSuppliers}
+        />
       </section>
-
       {/* Batch List */}
       <section className="overflow-hidden rounded-xl border border-slate-200 bg-white shadow-sm">
         <div className="flex items-center justify-between border-b p-5">
@@ -283,10 +183,10 @@ export default async function BatchesPage() {
                       {batch.quantityAvailable}
                     </td>
                     <td className="px-5 py-4">
-                      {Number(batch.purchasePrice).toFixed(2)}
+                      {currency} {Number(batch.purchasePrice).toFixed(2)}
                     </td>
                     <td className="px-5 py-4">
-                      {Number(batch.sellingPrice).toFixed(2)}
+                      {currency} {Number(batch.sellingPrice).toFixed(2)}
                     </td>
                   </tr>
                 ))}

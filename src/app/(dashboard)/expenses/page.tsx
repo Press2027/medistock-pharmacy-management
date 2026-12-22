@@ -13,19 +13,27 @@ export default async function ExpensesPage() {
 
   const canManage = ["ADMIN", "MANAGER"].includes(user.role);
 
-  const expenses = await prisma.expense.findMany({
-    orderBy: [
-      { expenseDate: "desc" },
-      { createdAt: "desc" },
-    ],
-    include: {
-      recordedBy: {
-        select: {
-          name: true,
+  const [expenses, settings] = await Promise.all([
+    prisma.expense.findMany({
+      orderBy: [
+        { expenseDate: "desc" },
+        { createdAt: "desc" },
+      ],
+      include: {
+        recordedBy: {
+          select: {
+            name: true,
+          },
         },
       },
-    },
-  });
+    }),
+    prisma.pharmacySettings.findUnique({
+      where: { id: "default" },
+      select: { currency: true },
+    }),
+  ]);
+
+  const currency = settings?.currency ?? "SSP";
 
   const expenseRecords = expenses.map((expense) => ({
     id: expense.id,
@@ -56,6 +64,7 @@ export default async function ExpensesPage() {
         expenses={expenseRecords}
         canManage={canManage}
         today={today}
+        currency={currency}
       />
     </div>
   );

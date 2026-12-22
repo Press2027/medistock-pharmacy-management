@@ -20,7 +20,7 @@ export default async function PurchasesPage() {
   const user = await requireSession();
   const canManagePayments = user.role === "ADMIN" || user.role === "MANAGER";
 
-  const [suppliers, medicines, purchases] = await Promise.all([
+  const [suppliers, medicines, purchases, settings] = await Promise.all([
     prisma.supplier.findMany({
       where: { isActive: true },
       orderBy: { name: "asc" },
@@ -41,6 +41,10 @@ export default async function PurchasesPage() {
       },
       orderBy: { createdAt: "desc" },
     }),
+    prisma.pharmacySettings.findUnique({
+      where: { id: "default" },
+      select: { currency: true },
+    }),
   ]);
 
   const totalPurchases = purchases.length;
@@ -51,8 +55,13 @@ export default async function PurchasesPage() {
     (purchase) => purchase.status === "RECEIVED"
   ).length;
 
+  const currency = settings?.currency ?? "SSP";
+
   const formatMoney = (amount: { toString(): string }) =>
-  Number(amount.toString()).toFixed(2);
+    `${currency} ${Number(amount.toString()).toLocaleString("en-US", {
+      minimumFractionDigits: 2,
+      maximumFractionDigits: 2,
+    })}`;
 
   return (
     <div className="space-y-6">
@@ -118,7 +127,7 @@ export default async function PurchasesPage() {
             before creating a purchase.
           </p>
         ) : (
-          <PurchaseForm suppliers={suppliers} medicines={medicines} />
+          <PurchaseForm suppliers={suppliers} medicines={medicines} currency={currency} />
         )}
       </div>
       <div className="rounded-xl border border-slate-200 bg-white p-6">
@@ -165,10 +174,10 @@ export default async function PurchasesPage() {
                       {formatMoney(purchase.totalAmount)}
                     </td>
                     <td className="p-3 font-medium text-green-700">
-                      {purchase.supplierPayments.reduce((sum, payment) => sum + Number(payment.amount), 0).toFixed(2)}
+                      {formatMoney(purchase.supplierPayments.reduce((sum, payment) => sum + Number(payment.amount), 0))}
                     </td>
                     <td className="p-3 font-medium text-amber-700">
-                      {Math.max(0, Number(purchase.totalAmount) - purchase.supplierPayments.reduce((sum, payment) => sum + Number(payment.amount), 0)).toFixed(2)}
+                      {formatMoney(Math.max(0, Number(purchase.totalAmount) - purchase.supplierPayments.reduce((sum, payment) => sum + Number(payment.amount), 0)))}
                     </td>
                     <td className="p-3">
                       {purchase.createdAt.toLocaleDateString()}

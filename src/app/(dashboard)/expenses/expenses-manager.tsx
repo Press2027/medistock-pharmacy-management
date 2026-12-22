@@ -43,13 +43,14 @@ type Props = {
   expenses: ExpenseRecord[];
   canManage: boolean;
   today: string;
+  currency: string;
 };
 
-function formatAmount(value: string | number) {
-  return Number(value).toLocaleString("en-US", {
+function formatAmount(value: string | number, currency: string) {
+  return `${currency} ${Number(value).toLocaleString("en-US", {
     minimumFractionDigits: 2,
     maximumFractionDigits: 2,
-  });
+  })}`;
 }
 
 function formatDate(value: string) {
@@ -71,6 +72,7 @@ export default function ExpensesManager({
   expenses,
   canManage,
   today,
+  currency,
 }: Props) {
   const [showCreate, setShowCreate] = useState(false);
   const [editingExpense, setEditingExpense] =
@@ -126,7 +128,7 @@ export default function ExpensesManager({
         <div className="rounded-xl border border-slate-200 bg-white p-5">
           <p className="text-sm text-slate-500">Total Expenses</p>
           <p className="mt-2 text-2xl font-bold text-slate-800">
-            {formatAmount(totalExpenses)}
+            {formatAmount(totalExpenses, currency)}
           </p>
           <p className="mt-1 text-xs text-slate-500">
             Based on current filters
@@ -529,7 +531,7 @@ export default function ExpensesManager({
                   </td>
 
                   <td className="whitespace-nowrap px-4 py-4 text-right font-semibold text-slate-800">
-                    {formatAmount(expense.amount)}
+                    {formatAmount(expense.amount, currency)}
                   </td>
 
                   <td className="whitespace-nowrap px-4 py-4 text-slate-600">
@@ -602,7 +604,7 @@ export default function ExpensesManager({
                     Filtered Total
                   </td>
                   <td className="px-4 py-4 text-right font-bold text-slate-900">
-                    {formatAmount(totalExpenses)}
+                    {formatAmount(totalExpenses, currency)}
                   </td>
                   <td colSpan={canManage ? 2 : 1} />
                 </tr>

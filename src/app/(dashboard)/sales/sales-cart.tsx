@@ -1,10 +1,17 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useRef, useState, type FormEvent } from "react";
 import { createSale, updateSale } from "./actions";
 import { ShoppingCart, Plus, Minus, Trash2, List, LayoutGrid } from "lucide-react";
 import { moneyToCents, formatMoney, calculateLineTotal } from "@/lib/sales-calculations";
 import { calculateCheckoutTotals } from "@/lib/checkout-calculations";
+import {
+  cacheOfflineCatalogue,
+  getOfflineIdentity,
+  queueOfflineTransaction,
+  type OfflineSalePayload,
+  type PaymentMethod,
+} from "@/lib/offline/database";
 
 type BatchOption = {
   quantityAvailable: number;
@@ -41,6 +48,7 @@ type SalesCartProps = {
   initialItems?: InitialItem[];
   initialPaymentMethod?: string;
   initialDiscount?: number;
+  currency?: string;
 };
 
 
@@ -51,7 +59,10 @@ export default function SalesCart({
   initialItems = [],
   initialPaymentMethod = "CASH",
   initialDiscount = 0,
+  currency = "SSP",
 }: SalesCartProps) {
+  const formatCurrency = (cents: number) =>
+    `${currency} ${formatMoney(cents)}`;
   const [selectedCustomerId, setSelectedCustomerId] = useState("");
   const [selectedId, setSelectedId] = useState("");
   const [medicineSearch, setMedicineSearch] = useState("");
@@ -75,6 +86,17 @@ export default function SalesCart({
   );
 
   const [amountReceived, setAmountReceived] = useState("");
+  const [offlineSaving, setOfflineSaving] = useState(false);
+  const [offlineSavedId, setOfflineSavedId] = useState("");
+  const offlineSubmitRef = useRef(false);
+
+  useEffect(() => {
+    if (saleId || !navigator.onLine) return;
+
+    void cacheOfflineCatalogue(medicines, customers).catch((error) => {
+      console.error("Could not cache the offline POS catalogue:", error);
+    });
+  }, [customers, medicines, saleId]);
 
   const selectedMedicine = medicines.find(
     (medicine) => medicine.id === selectedId
@@ -192,6 +214,131 @@ export default function SalesCart({
   }
 
 
+  async function handleCheckoutSubmit(
+    event: FormEvent<HTMLFormElement>
+  ) {
+    // Preserve the existing server-action checkout when online.
+    if (navigator.onLine) return;
+
+    event.preventDefault();
+
+    if (saleId) {
+      alert("Editing an existing sale requires an internet connection.");
+      return;
+    }
+
+    if (offlineSubmitRef.current) return;
+
+    const formData = new FormData(event.currentTarget);
+
+    offlineSubmitRef.current = true;
+    setOfflineSaving(true);
+    setOfflineSavedId("");
+
+    try {
+      const identity = await getOfflineIdentity();
+
+      if (
+        !identity ||
+        !["ADMIN", "MANAGER", "CASHIER"].includes(identity.role)
+      ) {
+        throw new Error(
+          "No eligible employee identity is stored on this device. Open the POS online first."
+        );
+      }
+
+      let items: OfflineSalePayload["items"];
+
+      try {
+        items = JSON.parse(
+          String(formData.get("items") || "[]")
+        ) as OfflineSalePayload["items"];
+      } catch {
+        throw new Error("Invalid shopping cart data.");
+      }
+
+      if (
+        !Array.isArray(items) ||
+        items.length === 0 ||
+        items.some(
+          (item) =>
+            !item ||
+            typeof item.medicineId !== "string" ||
+            !Number.isInteger(item.quantity) ||
+            item.quantity <= 0
+        )
+      ) {
+        throw new Error("Add valid medicines to the cart.");
+      }
+
+      const method = String(formData.get("paymentMethod") || "");
+      const validMethods = [
+        "CASH",
+        "MOBILE_MONEY",
+        "CARD",
+        "BANK_TRANSFER",
+        "OTHER",
+      ];
+
+      if (!validMethods.includes(method)) {
+        throw new Error("Select a valid payment method.");
+      }
+
+      const discountValue = Number(formData.get("discount") || 0);
+      const receivedValue = Number(formData.get("amountReceived"));
+
+      if (
+        !Number.isFinite(discountValue) ||
+        discountValue < 0 ||
+        !Number.isFinite(receivedValue) ||
+        receivedValue < 0
+      ) {
+        throw new Error("Check the discount and amount received.");
+      }
+
+      const customerId = String(
+        formData.get("customerId") || ""
+      ).trim();
+
+      const payload: OfflineSalePayload = {
+        items,
+        paymentMethod: method as PaymentMethod,
+        discount: discountValue,
+        amountReceived: receivedValue,
+        ...(customerId ? { customerId } : {}),
+      };
+
+      const requestId = await queueOfflineTransaction(
+        "SALE",
+        payload,
+        identity.userId
+      );
+
+      // Only clear the cart after IndexedDB confirms the save.
+      setOfflineSavedId(requestId);
+      setCart([]);
+      setSelectedCustomerId("");
+      setSelectedId("");
+      setMedicineSearch("");
+      setQuantity(1);
+      setDiscount("0");
+      setAmountReceived("");
+
+      window.dispatchEvent(
+        new Event("medistock:offline-queue-updated")
+      );
+    } catch (error) {
+      alert(
+        error instanceof Error
+          ? error.message
+          : "Could not save the offline sale."
+      );
+    } finally {
+      offlineSubmitRef.current = false;
+      setOfflineSaving(false);
+    }
+  }
+
   const formAction = saleId ? updateSale : createSale;
 
   return (
@@ -297,9 +444,9 @@ export default function SalesCart({
                             {medicine.available} available
                           </p>
                           <p className="mt-1 text-xs text-teal-700">
-                            {formatMoney(lowestPrice)}
+                            {formatCurrency(lowestPrice)}
                             {lowestPrice !== highestPrice
-                              ? ` - ${formatMoney(highestPrice)}`
+                              ? ` - ${formatCurrency(highestPrice)}`
                               : ""}
                           </p>
                         </div>
@@ -340,9 +487,9 @@ export default function SalesCart({
                             {medicine.available} in stock
                           </span>
                           <span className="text-xs font-semibold text-teal-700">
-                            {formatMoney(lowestPrice)}
+                            {formatCurrency(lowestPrice)}
                             {lowestPrice !== highestPrice
-                              ? ` - ${formatMoney(highestPrice)}`
+                              ? ` - ${formatCurrency(highestPrice)}`
                               : ""}
                           </span>
                         </div>
@@ -361,9 +508,9 @@ export default function SalesCart({
                     Selected: {selectedMedicine.name} - {selectedMedicine.available} units available
                   </p>
                   <p className="mt-1">
-                    Selling price: {formatMoney(lowestSelectedPrice)}
+                    Selling price: {formatCurrency(lowestSelectedPrice)}
                     {lowestSelectedPrice !== highestSelectedPrice
-                      ? ` - ${formatMoney(highestSelectedPrice)}`
+                      ? ` - ${formatCurrency(highestSelectedPrice)}`
                       : ""}
                   </p>
                 </div>
@@ -498,7 +645,7 @@ export default function SalesCart({
                         </td>
 
                         <td className="px-4 py-4 tabular-nums text-slate-600">
-                          {formatMoney(averageUnitPriceCents)}
+                          {formatCurrency(averageUnitPriceCents)}
                         </td>
 
                         <td className="px-4 py-4">
@@ -534,7 +681,7 @@ export default function SalesCart({
                         </td>
 
                         <td className="px-4 py-4 font-semibold tabular-nums text-slate-800">
-                          {formatMoney(lineTotalCents)}
+                          {formatCurrency(lineTotalCents)}
                         </td>
 
                         <td className="px-4 py-4">
@@ -569,6 +716,7 @@ export default function SalesCart({
 
       <form
         action={formAction}
+        onSubmit={handleCheckoutSubmit}
         className="min-w-0 space-y-5 xl:sticky xl:top-4"
       >
         {saleId && (
@@ -594,6 +742,25 @@ export default function SalesCart({
             <p className="mt-1 text-sm text-slate-500">
               Confirm the customer and payment information.
             </p>
+
+            <p className="mt-2 text-xs leading-5 text-amber-700">
+              Offline sales are saved locally and remain pending until the server confirms synchronization.
+            </p>
+
+            {offlineSavedId && (
+              <div
+                role="status"
+                className="mt-3 rounded-lg border border-amber-200 bg-amber-50 p-3 text-xs leading-5 text-amber-900"
+              >
+                <p className="font-semibold">
+                  Sale saved locally — Pending Sync
+                </p>
+                <p>This sale is not yet finalized on the server.</p>
+                <p className="mt-1 break-all">
+                  Request ID: {offlineSavedId}
+                </p>
+              </div>
+            )}
           </div>
 
           {!saleId && (
@@ -717,21 +884,21 @@ export default function SalesCart({
             <div className="flex justify-between gap-3 text-slate-600">
               <span>Subtotal</span>
               <span className="tabular-nums">
-                {formatMoney(subtotalCents)}
+                {formatCurrency(subtotalCents)}
               </span>
             </div>
 
             <div className="flex justify-between gap-3 text-slate-600">
               <span>Discount</span>
               <span className="tabular-nums">
-                {formatMoney(discountCents)}
+                {formatCurrency(discountCents)}
               </span>
             </div>
 
             <div className="flex justify-between gap-3 border-t border-slate-200 pt-3 text-base font-bold text-slate-900">
               <span>Estimated total</span>
               <span className="tabular-nums">
-                {formatMoney(estimatedTotalCents)}
+                {formatCurrency(estimatedTotalCents)}
               </span>
             </div>
 
@@ -740,14 +907,14 @@ export default function SalesCart({
                 <div className="flex justify-between gap-3 text-slate-600">
                   <span>Amount received</span>
                   <span className="tabular-nums">
-                    {formatMoney(receivedCents)}
+                    {formatCurrency(receivedCents)}
                   </span>
                 </div>
 
                 <div className="flex justify-between gap-3 rounded-lg bg-amber-50 px-3 py-3 font-semibold text-amber-900">
                   <span>Estimated balance</span>
                   <span className="tabular-nums">
-                    {formatMoney(balanceCents)}
+                    {formatCurrency(balanceCents)}
                   </span>
                 </div>
               </>
@@ -762,6 +929,7 @@ export default function SalesCart({
           <button
             type="submit"
             disabled={
+              offlineSaving ||
               cart.length === 0 ||
               discountCents > subtotalCents ||
               (!saleId &&
@@ -773,7 +941,7 @@ export default function SalesCart({
             className="mt-5 flex w-full items-center justify-center gap-2 rounded-lg bg-teal-700 px-5 py-3 text-sm font-semibold text-white shadow-sm transition hover:bg-teal-800 disabled:cursor-not-allowed disabled:opacity-50"
           >
             <ShoppingCart size={18} />
-            {saleId ? "Save sale changes" : "Complete sale"}
+            {offlineSaving ? "Saving locally..." : saleId ? "Save sale changes" : "Complete sale"}
           </button>
         </section>
       </form>
