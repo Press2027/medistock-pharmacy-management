@@ -69,9 +69,10 @@ model User {
   email        String   @unique
   passwordHash String
   role         UserRole @default(CASHIER)
-  isActive     Boolean  @default(true)
-  createdAt    DateTime @default(now())
-  updatedAt    DateTime @updatedAt
+  isActive       Boolean  @default(true)
+  sessionVersion Int      @default(0)
+  createdAt      DateTime @default(now())
+  updatedAt      DateTime @updatedAt
 
   purchases        Purchase[]
   sales            Sale[]
@@ -81,9 +82,34 @@ model User {
   offlineSyncRequests OfflineSyncRequest[]
   receivedPayments Payment[]
   issuedRefunds    Refund[]
-  supplierPayments SupplierPayment[]
+  supplierPayments    SupplierPayment[]
+  passwordResetTokens PasswordResetToken[]
 }
 
+
+model PasswordResetToken {
+  id        String    @id @default(uuid())
+  tokenHash String    @unique
+  userId    String
+  expiresAt DateTime
+  usedAt    DateTime?
+  createdAt DateTime  @default(now())
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+  @@index([expiresAt])
+}
+
+model PasswordResetRateLimit {
+  id              String   @id @default(uuid())
+  identifierHash  String   @unique
+  windowStartedAt DateTime
+  requestCount    Int      @default(1)
+  updatedAt       DateTime @updatedAt
+
+  @@index([windowStartedAt])
+}
 model Category {
   id          String     @id @default(uuid())
   name        String     @unique
@@ -164,7 +190,7 @@ model Purchase {
   supplier  Supplier       @relation(fields: [supplierId], references: [id])
   createdBy User           @relation(fields: [createdById], references: [id])
   items            PurchaseItem[]
-  supplierPayments SupplierPayment[]
+  supplierPayments    SupplierPayment[]
 }
 
 model PurchaseItem {

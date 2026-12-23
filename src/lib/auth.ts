@@ -1,4 +1,3 @@
-
 import { SignJWT, jwtVerify } from "jose";
 import { cookies } from "next/headers";
 import { prisma } from "@/lib/prisma";
@@ -12,13 +11,13 @@ if (!secret) {
 }
 
 const key = new TextEncoder().encode(secret);
-
 const COOKIE_NAME = "medistock_session";
 
 export type SessionPayload = {
   userId: string;
   name: string;
-  role: "ADMIN" | "MANAGER" | "CASHIER" | "MANAGER" | "VIEWER";
+  role: "ADMIN" | "MANAGER" | "CASHIER" | "VIEWER";
+  sessionVersion: number;
 };
 
 export async function createSession(user: SessionPayload) {
@@ -55,7 +54,9 @@ export async function getSession(): Promise<SessionPayload | null> {
     if (
       typeof payload.userId !== "string" ||
       typeof payload.name !== "string" ||
-      typeof payload.role !== "string"
+      typeof payload.role !== "string" ||
+      !["ADMIN", "MANAGER", "CASHIER", "VIEWER"].includes(payload.role) ||
+      typeof payload.sessionVersion !== "number"
     ) {
       return null;
     }
@@ -64,12 +65,12 @@ export async function getSession(): Promise<SessionPayload | null> {
       userId: payload.userId,
       name: payload.name,
       role: payload.role as SessionPayload["role"],
+      sessionVersion: payload.sessionVersion,
     };
   } catch {
     return null;
   }
 }
-
 
 export async function requireSession() {
   const session = await getSession();
@@ -78,12 +79,15 @@ export async function requireSession() {
     redirect("/login");
   }
 
-  // Always verify the employee against the current database record.
   const user = await prisma.user.findUnique({
     where: { id: session.userId },
   });
 
-  if (!user || !user.isActive) {
+  if (
+    !user ||
+    !user.isActive ||
+    user.sessionVersion !== session.sessionVersion
+  ) {
     const cookieStore = await cookies();
     cookieStore.delete(COOKIE_NAME);
     redirect("/login");
@@ -95,7 +99,6 @@ export async function requireSession() {
     role: user.role,
   };
 }
-
 
 export async function loginUser(email: string, password: string) {
   const user = await prisma.user.findUnique({
@@ -119,6 +122,7 @@ export async function loginUser(email: string, password: string) {
     userId: user.id,
     name: user.name,
     role: user.role,
+    sessionVersion: user.sessionVersion,
   });
 
   return {
@@ -141,11 +145,8 @@ export async function requireRole(
   return session;
 }
 
-
 export async function logoutUser() {
   const cookieStore = await cookies();
-
   cookieStore.delete(COOKIE_NAME);
-
   redirect("/login");
 }

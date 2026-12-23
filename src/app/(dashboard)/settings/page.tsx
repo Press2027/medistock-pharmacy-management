@@ -3,6 +3,7 @@ import { prisma } from "@/lib/prisma";
 import { savePharmacySettings } from "./actions";
 import ResetSettingsButton from "./reset-settings-button";
 import BackupExport from "./backup-export";
+import FormatDataButton from "./format-data-button";
 import {
   Building2,
   Phone,
@@ -17,7 +18,7 @@ import {
 export const instant = false;
 
 type SettingsPageProps = {
-  searchParams: Promise<{ saved?: string; reset?: string }>;
+  searchParams: Promise<{ saved?: string; reset?: string; formatted?: string }>;
 };
 
 export default async function SettingsPage({
@@ -53,6 +54,12 @@ export default async function SettingsPage({
       {params.reset === "1" && (
         <div className="rounded-lg border border-green-200 bg-green-50 p-4 text-sm text-green-800">
           Settings have been restored to their defaults. Pharmacy records and transactions were not changed.
+        </div>
+      )}
+
+      {params.formatted === "1" && (
+        <div className="rounded-lg border border-green-200 bg-green-50 p-4 text-sm text-green-800">
+          Business data was successfully formatted. Employee accounts and pharmacy settings were preserved.
         </div>
       )}
 
@@ -257,6 +264,22 @@ export default async function SettingsPage({
         </p>
         <div className="mt-4">
           <ResetSettingsButton />
+        </div>
+      </section>
+
+      <section className="max-w-3xl rounded-xl border border-red-300 bg-red-50 p-6 shadow-sm">
+        <h2 className="font-semibold text-red-800">Format All Business Data</h2>
+        <p className="mt-2 text-sm text-red-800">
+          Permanently delete pharmacy business records, including medicines, inventory, batches, sales, purchases, customers, suppliers, expenses, payments, and transaction history.
+        </p>
+        <p className="mt-2 text-sm text-slate-700">
+          Employee accounts, passwords, roles, account statuses, and pharmacy profile settings will be preserved. Previous audit history and offline sync requests will be cleared.
+        </p>
+        <p className="mt-2 text-sm font-semibold text-red-800">
+          WARNING: This operation is permanent. Download and safely store a current JSON backup before continuing.
+        </p>
+        <div className="mt-5">
+          <FormatDataButton />
         </div>
       </section>
     </div>

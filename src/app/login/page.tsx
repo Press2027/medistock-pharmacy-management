@@ -1,4 +1,4 @@
-
+import Link from "next/link";
 import { redirect } from "next/navigation";
 import { Pill, ShieldCheck, LockKeyhole } from "lucide-react";
 import { getSession } from "@/lib/auth";
@@ -9,6 +9,7 @@ export const instant = false;
 type LoginPageProps = {
   searchParams: Promise<{
     error?: string;
+    passwordReset?: string;
   }>;
 };
 
@@ -49,6 +50,16 @@ export default async function LoginPage({
               Sign in to access your pharmacy workspace.
             </p>
           </div>
+
+          {params.passwordReset === "1" && (
+            <div
+              role="status"
+              className="mb-5 rounded-lg border border-teal-200 bg-teal-50 p-3 text-sm text-teal-800"
+            >
+              Your password has been changed successfully.
+              Please sign in using your new password.
+            </div>
+          )}
 
           {params.error && (
             <div className="mb-5 rounded-lg border border-red-200 bg-red-50 p-3 text-sm text-red-700">
@@ -94,6 +105,15 @@ export default async function LoginPage({
                 placeholder="Enter your password"
                 className="w-full rounded-lg border border-slate-300 px-4 py-3 outline-none transition focus:border-teal-500 focus:ring-2 focus:ring-teal-100"
               />
+
+              <div className="mt-2 text-right">
+                <Link
+                  href="/forgot-password"
+                  className="text-sm font-medium text-teal-700 hover:text-teal-800"
+                >
+                  Forgot Password?
+                </Link>
+              </div>
             </div>
 
             <button
